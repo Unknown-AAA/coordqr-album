@@ -27,7 +27,7 @@ header{padding:23px 16px;background:linear-gradient(135deg,#dff6ff,#f8fdff 65%,#
 <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0 0 4px">マイアルバム</h2><div id="who" class="status"></div></div><button id="logout" class="alt">ログアウト</button></div><div id="appMsg" class="notice hidden"></div><p class="muted">データと画像は非公開設定のクラウドに保存されます。通信が必要です。大切な情報は定期的にバックアップしてください。</p></div>
 <section id="helperToolPanel" class="panel">
 <h2>補助ツールへの接続</h2>
-<p class="muted">Macで補助ツールを起動したときに表示されたトークンを入力してね。トークンはこのページを開いている間だけブラウザのメモリに保持し、保存はしません。</p>
+<p class="muted">Macで補助ツールを起動したときに表示されたトークンを入力してね。接続できたら、この端末にトークンを保存して、次回からは自動で接続します。</p>
 <label for="helperToken">補助ツールのトークン</label>
 <input id="helperToken" type="password" autocomplete="off" placeholder="サーバー起動時に表示されたトークン">
 <div class="actions"><button type="button" id="checkHelper">接続を確認</button><button type="button" id="clearHelperToken" class="alt">トークンを消す</button></div>
@@ -131,8 +131,9 @@ async function checkHelperTool(){
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(data.error||'認証に失敗しました');
   helperToken=token;
+  try{localStorage.setItem('coordHelperToken',token)}catch(e){}
   input.value='';
-  msg('helperMsg','補助ツールに接続できました。トークンはこのページを開いている間だけブラウザのメモリに保持します。','success');
+  msg('helperMsg','補助ツールに接続できました。この端末にトークンを保存したので、次回からは自動で接続します。','success');
  }catch(e){
   helperToken='';
   msg('helperMsg','接続できませんでした：'+(e?.message||'不明なエラー'),'error');
@@ -174,7 +175,8 @@ $('login').addEventListener('click',()=>auth('login'));
 $('signup').addEventListener('click',()=>auth('signup'));
 $('reset').addEventListener('click',()=>auth('reset'));
 $('checkHelper').addEventListener('click',checkHelperTool);
-$('clearHelperToken').addEventListener('click',()=>{helperToken='';$('helperToken').value='';msg('helperMsg','トークンを消しました。','');});
+(async()=>{let saved='';try{saved=localStorage.getItem('coordHelperToken')||''}catch(e){}if(!saved)return;try{const res=await fetch(HELPER_URL+'/auth-check',{method:'POST',headers:{'X-Upload-Token':saved}});if(res.ok){helperToken=saved;msg('helperMsg','補助ツールに自動で接続しました。','success')}else{try{localStorage.removeItem('coordHelperToken')}catch(_){}}}catch(e){}})();
+$('clearHelperToken').addEventListener('click',()=>{helperToken='';try{localStorage.removeItem('coordHelperToken')}catch(e){}$('helperToken').value='';msg('helperMsg','トークンを消しました。','');});
 initAuth();
 $('logout').onclick=async()=>{const {error}=await sb.auth.signOut();if(error)msg('appMsg',error.message,'error');else showAuth()};
 async function signed(path){if(!path)return '';if(/^https?:\/\//i.test(path))return path;let {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,3600);return error?'':data.signedUrl}
